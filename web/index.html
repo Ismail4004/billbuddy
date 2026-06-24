@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="BillBuddy — split bills with friends. Scan a receipt or add items by hand.">
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="BillBuddy">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>BillBuddy</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!--
+    Tesseract.js runs OCR entirely client-side in the browser — no
+    server, no API key, no per-scan cost. Loaded from a CDN so the
+    Flutter build itself stays small; the OCR engine + language data
+    download lazily the first time a scan actually runs.
+  -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
+  <script>
+    window.receiptOcrReady = false;
+    var _tesseractWorkerPromise = null;
+
+    function _getWorker() {
+      if (!_tesseractWorkerPromise) {
+        _tesseractWorkerPromise = Tesseract.createWorker('eng').then(function (worker) {
+          window.receiptOcrReady = true;
+          return worker;
+        });
+      }
+      return _tesseractWorkerPromise;
+    }
+
+    // Called from Dart via dart:js_interop. Takes a data: URL of the
+    // receipt photo and resolves with the raw recognized text.
+    window.recognizeReceipt = function (imageDataUrl) {
+      return _getWorker().then(function (worker) {
+        return worker.recognize(imageDataUrl);
+      }).then(function (result) {
+        return result.data.text;
+      });
+    };
+
+    // Warm up the OCR worker as soon as the page loads, so the first
+    // real scan doesn't pay the full download/init cost.
+    window.addEventListener('load', function () {
+      _getWorker();
+    });
+  </script>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
